@@ -1,7 +1,13 @@
+
+// imports 
 import React, { useContext, useRef, useState } from 'react';
 import { StyleSheet, View, TextInput, Text, Pressable } from 'react-native';
 import { ThemeContext } from '@/theme/ThemeContext';
+
+type SearchMode = 'linear' | 'binary' | null;
+
 const SearchingVisual = () => {
+    // states 
     const { theme } = useContext(ThemeContext);
     const styles = getStyles(theme);
     const [value, setValue] = useState<string>('');
@@ -10,15 +16,19 @@ const SearchingVisual = () => {
     const [array, setArray] = useState<string[]>([]);
     const [message, setMessage] = useState<string>('');
     const [result, setResult] = useState<number | null>(null);
-    const [paused, setIsPaused] = useState<boolean>(false);
+    const [paused, setPaused] = useState<boolean>(false);
+    const [searchMode, setSearchMode] = useState<SearchMode>(null);
     const [currentIndex, setCurrentIndex] = useState<number>(-1);
-    const [leftIndex, setIsLeftIndex] = useState<number>(0);
-    const [rightIndex, setIsRightIndex] = useState<number>(-1);
+    const [leftIndex, setLeftIndex] = useState<number>(-1);
+    const [rightIndex, setRightIndex] = useState<number>(-1);
     const isPaused = useRef(false);
-    const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));
-
+    const isRunning = useRef(false);
+    const [reset, setReset] = useState<boolean>(false);
+    const delay = (ms: number) =>
+        new Promise<void>(resolve => setTimeout(resolve, ms));
+    // Pause Functions
     const togglePause = () => {
-        setIsPaused(prev => {
+        setPaused(prev => {
             isPaused.current = !prev;
             return prev;
         })
@@ -28,22 +38,29 @@ const SearchingVisual = () => {
             await delay(100);
         }
     };
+    const resetSearchState = () => {
+        setCurrentIndex(-1);
+        setLeftIndex(-1);
+        setRightIndex(-1);
+        setResult(null);
+        setMessage('');
+        setSearchMode(null);
+    };
+    // Add Function 
     const AddElement = () => {
-        const element = value.trim();
-        if (element) {
-            setArray(prev => [...prev, element]);
+        const input = value.trim();
+        if (!input) {
+            setMessage("Enter an Array element first ")
         }
-        setValue('')
+        const number = Number
     }
     const SortArray = () => {
         const sortedArray = [...array].map(Number).sort((a, b) => a - b);
         setArray(sortedArray.map(String));
     };
-    const Clear = () => {
-        setValue('');
-    }
-
+    // Linear Search
     const LinearSearch = async (nums: number[], target: number) => {
+        setSearchMode('linear');
         setIsSearching(true);
         setMessage('');
         setResult(null);
@@ -64,7 +81,9 @@ const SearchingVisual = () => {
         setIsSearching(false);
         return -1;
     }
+    // Binary Search 
     const BinarySearch = async (nums: number[], target: number) => {
+        setSearchMode('binary');
         setIsSearching(true);
         setMessage('');
         setResult(null);
@@ -72,6 +91,9 @@ const SearchingVisual = () => {
         let right = nums.length - 1;
         while (left <= right) {
             let mid = Math.floor((left + right) / 2);
+            setCurrentIndex(mid);
+            setLeftIndex(left);
+            setRightIndex(right);
             if (nums[mid] == target) {
                 await waitIfpaused();
                 setResult(mid);
@@ -83,12 +105,14 @@ const SearchingVisual = () => {
             } else {
                 left = mid + 1;
             }
-            setIsSearching(false);
+
         }
+        setIsSearching(false);
         setMessage("Element not found: ");
         setResult(null);
         return -1;
     }
+    // Rendering
     return (
         <View style={styles.container}>
             <View style={styles.gridContainer}>
@@ -116,14 +140,14 @@ const SearchingVisual = () => {
                         <Text style={styles.buttonText}>Add Element</Text>
                     </Pressable>
                     <Pressable style={styles.button} onPress={() => LinearSearch(array.map(Number), Number(target))}>
-                        {isSearching ? (
+                        {isSearching && searchMode === 'linear' ? (
                             <Text style={styles.buttonText}>Searching...</Text>
                         ) : (
                             <Text style={styles.buttonText}>Linear Search</Text>
                         )}
                     </Pressable>
                     <Pressable style={styles.button} onPress={() => BinarySearch(array.map(Number), Number(target))}>
-                        {isSearching ? (
+                        {isSearching && searchMode === 'binary' ? (
                             <Text style={styles.buttonText}>Searching...</Text>
                         ) : (
                             <Text style={styles.buttonText}>Binary Search</Text>
@@ -149,7 +173,7 @@ const SearchingVisual = () => {
                             {paused ? 'Resume' : 'Pause'}
                         </Text>
                     </Pressable>
-                    <Pressable style={styles.button} onPress={Clear}>
+                    <Pressable style={styles.button} onPress={resetSearchState} disabled={isSearching}>
                         <Text style={styles.buttonText}>
                             Clear
                         </Text>
@@ -163,13 +187,21 @@ const SearchingVisual = () => {
                         <Text style={styles.boxText}>
                             {item}
                         </Text>
+                        <Text style={styles.pointerText}>
+                            {
+                                index === currentIndex ? "Mid"
+                                    : index === leftIndex ? "Left"
+                                        : index === rightIndex ? "Right"
+                                            : " "
+                            }
+                        </Text>
                     </View>
-
                 ))}
             </View>
         </View>
     );
 }
+// Stylesheet Properties 
 const getStyles = (theme: any) => {
     return StyleSheet.create({
         container: {
@@ -220,7 +252,12 @@ const getStyles = (theme: any) => {
             marginBottom: 28,
             color: theme.textSecondary,
         },
-
+        pointerText: {
+            fontSize: 10,
+            fontWeight: 'bold',
+            textAlign: 'center',
+            marginTop: 4,
+        },
         arrayContainer: {
             flexDirection: 'row',
             flexWrap: 'wrap',
