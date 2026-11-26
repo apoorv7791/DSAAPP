@@ -9,6 +9,7 @@
  * Usage:
  *   node scripts/translate.mjs              # fill all missing keys
  *   node scripts/translate.mjs --dry-run    # preview without writing
+ *   node scripts/translate.mjs --check      # exit 1 if any keys are missing (CI)
  *   node scripts/translate.mjs --lang hi    # only one language
  *   node scripts/translate.mjs --force      # re-translate ALL keys
  */
@@ -44,6 +45,7 @@ const SEP = ' ||| ';
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes('--dry-run');
+const CHECK = args.includes('--check');
 const FORCE = args.includes('--force');
 const langFlag = args.indexOf('--lang');
 const ONLY_LANG = langFlag !== -1 ? args[langFlag + 1] : null;
@@ -56,7 +58,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * Translate an array of strings using one request per batch.
  * Joins strings with a separator that is preserved by Google Translate.
  */
-async function translateBatch(texts, targetLang, retries = 3) {
+async function translateBatch(texts, targetLang, retries = 8) {
   if (texts.length === 0) return [];
 
   const to = LANG_CODES[targetLang] ?? targetLang;
@@ -73,25 +75,53 @@ async function translateBatch(texts, targetLang, retries = 3) {
       console.warn(`\n    ⚠️  Batch mismatch (got ${parts.length}, expected ${texts.length}), translating one-by-one`);
       return translateOneByOne(texts, to);
     } catch (err) {
-      if (attempt < retries) {
-        const delay = 1500 * 2 ** attempt + Math.random() * 500;
-        console.warn(`\n    ⚠️  Error: ${err.message} — retrying in ${Math.round(delay)}ms`);
+      const rateLimited = /too many requests|429/i.test(err?.message ?? '');
+      const giveUp = rateLimited ? attempt >= 2 : attempt >= retries;
+      if (!giveUp) {
+        const delay = Math.min(3000 * 2 ** attempt, 60000) + Math.random() * 1000;
+        console.warn(`\n    ⚠️  Error: ${err.message} — retrying in ${Math.round(delay / 1000)}s`);
         await sleep(delay);
       } else {
-        throw err;
+        console.warn(`\n    ↩️  Google failed (${err.message}) — falling back to MyMemory`);
+        return translateMyMemoryBatch(texts, to);
       }
     }
   }
 }
 
-async function translateOneByOne(texts, to) {
+/**
+ * Fallback provider: MyMemory free API (no key required).
+ * Used automatically when Google Translate rate-limits the IP.
+ */
+async function translateMyMemoryBatch(texts, to, retries = 3) {
   const results = [];
   for (const text of texts) {
-    const res = await translate(text, { to, from: 'en' });
-    results.push(res.text);
+    const url =
+      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}` +
+      `&langpair=en|${encodeURIComponent(to)}`;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const res = await fetch(url);
+        const json = await res.json();
+        const translated = json?.responseData?.translatedText;
+        if (json?.responseStatus === 200 && translated) {
+          results.push(translated);
+          break;
+        }
+        throw new Error(`MyMemory status ${json?.responseStatus}: ${json?.responseDetails ?? 'unknown'}`);
+      } catch (err) {
+        if (attempt === retries) throw err;
+        await sleep(2000 * (attempt + 1));
+      }
+    }
     await sleep(400);
   }
   return results;
+}
+
+async function translateOneByOne(texts, to) {
+  // Google batch splitting is unreliable; use the fallback provider per-string.
+  return translateMyMemoryBatch(texts, to);
 }
 
 // ─── Object utilities ───────────────────────────────────────────────────────
@@ -189,6 +219,7 @@ async function main() {
   if (DRY_RUN) console.log('👀  DRY RUN — no files will be written\n');
 
   let totalTranslated = 0;
+  let totalMissing = 0;
 
   for (const lang of langs) {
     if (!translations[lang]) {
@@ -212,6 +243,15 @@ async function main() {
     if (total === 0) { console.log('  ✨  Already complete'); continue; }
     console.log(`  📝  ${scalars.length} strings + ${arrays.length} arrays to translate`);
 
+    if (CHECK) {
+      totalMissing += total;
+      const sample = [...scalars.slice(0, 10).map((l) => l.path.join('.')),
+                      ...arrays.slice(0, 5).map((l) => `${l.path.join('.')}[]`)];
+      for (const p of sample) console.log(`    ✗ ${p}`);
+      if (total > sample.length) console.log(`    … and ${total - sample.length} more`);
+      continue;
+    }
+
     // ── Scalar batches ────────────────────────────────────────────────
     for (let i = 0; i < scalars.length; i += BATCH_SIZE) {
       const chunk = scalars.slice(i, i + BATCH_SIZE);
@@ -233,7 +273,7 @@ async function main() {
         }
         totalTranslated += chunk.length;
         console.log('✅');
-        if (i + BATCH_SIZE < scalars.length) await sleep(600);
+        if (i + BATCH_SIZE < scalars.length) await sleep(1500);
       } catch (err) {
         console.log(`❌  ${err.message}`);
       }
@@ -261,13 +301,22 @@ async function main() {
         setNestedValue(translations[lang], leaf.path, merged);
         totalTranslated++;
         console.log('✅');
-        await sleep(600);
+        await sleep(1500);
       } catch (err) {
         console.log(`❌  ${err.message}`);
       }
     }
 
     console.log(`  → Finished ${lang}`);
+  }
+
+  if (CHECK) {
+    if (totalMissing > 0) {
+      console.error(`\n❌  ${totalMissing} translation key(s) missing. Run \`npm run translate\` to fill them.`);
+      process.exit(1);
+    }
+    console.log('\n✅  All translation keys are present.');
+    return;
   }
 
   if (totalTranslated === 0) {

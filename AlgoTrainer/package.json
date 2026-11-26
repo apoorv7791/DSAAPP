@@ -10,6 +10,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "translate": "node scripts/translate.mjs",
+    "translate:check": "node scripts/translate.mjs --check",
     "translate:dry": "node scripts/translate.mjs --dry-run",
     "translate:force": "node scripts/translate.mjs --force"
   },

@@ -1,553 +1,824 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
+
+import React, { useEffect, useRef } from 'react';
+import {
+    StyleSheet,
+    View,
+    TextInput,
+    Text,
+    Pressable,
+    Animated,
+    LayoutAnimation,
+    Platform,
+    UIManager,
+} from 'react-native';
+
 import { ThemeContext } from '@/theme/ThemeContext';
 
-const INITIAL_ARRAY = [64, 34, 25, 12, 22, 11, 90];
+type Algorithm = 'bubble' | 'selection' | 'insertion';
 
+type ArrayItem = {
+    id: number;
+    value: number;
+};
+
+const STEP_DELAY = 350;
+
+const wait = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// Enable layout animations on Android
+if (
+    Platform.OS === 'android' &&
+    UIManager.setLayoutAnimationEnabledExperimental
+) {
+    UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 const SortingVisual = () => {
     const { theme } = React.useContext(ThemeContext);
+    const styles = getStyles(theme);
 
-    const [array, setArray] = useState([...INITIAL_ARRAY]);
-    const [sorting, setSorting] = useState(false);
-    const [comparing, setComparing] = useState<number[]>([]);
-    const [swapping, setSwapping] = useState<number[]>([]);
-    const [sorted, setSorted] = useState<number[]>([]);
+    // State
+    const [array, setArray] = React.useState<ArrayItem[]>([]);
+    const [input, setInput] = React.useState('');
+    const [sorting, setSorting] = React.useState(false);
+    const [isPaused, setIsPaused] = React.useState(false);
 
-    const scaleAnims = useRef(INITIAL_ARRAY.map(() => new Animated.Value(1))).current;
+    const [comparing, setComparing] = React.useState<number[]>([]);
+    const [swapping, setSwapping] = React.useState<number[]>([]);
+    const [sorted, setSorted] = React.useState<number[]>([]);
 
-    const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
+    const [algorithm, setAlgorithm] =
+        React.useState<Algorithm>('bubble');
 
+    // Refs
+    const sortingRef = useRef(false);
+    const isPausedRef = useRef(false);
+    const nextIdRef = useRef(0);
 
+    const scaleAnim = useRef(new Animated.Value(1)).current;
 
-    const legendData = [
-        { label: 'Comparing', color: '#FFC107' },
-        { label: 'Swapping', color: '#F44336' },
-        { label: 'Sorted', color: '#4CAF50' },
-    ]
+    // Animate active boxes
+    useEffect(() => {
+        scaleAnim.setValue(1);
 
-    const popBars = (indices: number[]) => {
-        indices.forEach(i => {
-            Animated.sequence([
-                Animated.timing(scaleAnims[i], {
-                    toValue: 1.25,
-                    duration: 80,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(scaleAnims[i], {
-                    toValue: 1,
-                    duration: 80,
-                    useNativeDriver: true,
-                }),
-            ]).start();
-        });
+        Animated.spring(scaleAnim, {
+            toValue: comparing.length || swapping.length ? 1.07 : 1,
+            useNativeDriver: true,
+            speed: 16,
+            bounciness: 5,
+        }).start();
+    }, [comparing, swapping, scaleAnim]);
+
+    // Smoothly animate array layout changes
+    const animateArrayUpdate = () => {
+        LayoutAnimation.configureNext(
+            LayoutAnimation.Presets.easeInEaseOut
+        );
     };
 
-    const getBarColor = (index: number) => {
-        if (sorted.includes(index)) return '#4CAF50';
-        if (swapping.includes(index)) return '#F44336';
-        if (comparing.includes(index)) return '#FFC107';
-        return theme.primary;
+    // Pause support
+    const waitIfPaused = async () => {
+        while (isPausedRef.current) {
+            await wait(100);
+        }
     };
 
-    // ───────── BUBBLE SORT ─────────
-    const bubbleSort = async () => {
-        if (sorting) return;
-        setSorting(true);
+    const nextStep = async () => {
+        await waitIfPaused();
+        await wait(STEP_DELAY);
+        await waitIfPaused();
+    };
 
+    // Shared helpers
+    const resetHighlights = () => {
         setComparing([]);
         setSwapping([]);
         setSorted([]);
+    };
 
-        let temp = [...array];
-        const n = temp.length;
+    const addElement = () => {
+        if (sortingRef.current) return;
 
-        for (let i = 0; i < n - 1; i++) {
+        const num = Number(input);
+
+        if (input.trim() === '' || !Number.isFinite(num)) {
+            return;
+        }
+
+        setArray((prev) => [
+            ...prev,
+            {
+                id: nextIdRef.current++,
+                value: num,
+            },
+        ]);
+
+        setInput('');
+        resetHighlights();
+    };
+
+    const clearArray = () => {
+        if (sortingRef.current) return;
+
+        setArray([]);
+        setInput('');
+        resetHighlights();
+    };
+
+    const randomizeArray = () => {
+        if (sortingRef.current) return;
+
+        const size = Math.floor(Math.random() * 6) + 4;
+
+        const randomArray: ArrayItem[] = Array.from(
+            { length: size },
+            () => ({
+                id: nextIdRef.current++,
+                value: Math.floor(Math.random() * 90) + 10,
+            })
+        );
+
+        setArray(randomArray);
+        resetHighlights();
+    };
+
+    // Bubble Sort
+    const bubbleSort = async (arr: ArrayItem[]) => {
+        const a = [...arr];
+        const done = new Set<number>();
+
+        for (let i = 0; i < a.length - 1; i++) {
             let swapped = false;
 
-            for (let j = 0; j < n - i - 1; j++) {
+            for (let j = 0; j < a.length - 1 - i; j++) {
                 setComparing([j, j + 1]);
-                await sleep(250);
+                await nextStep();
 
-                if (temp[j] > temp[j + 1]) {
+                if (a[j].value > a[j + 1].value) {
                     setSwapping([j, j + 1]);
-                    popBars([j, j + 1]);
 
-                    [temp[j], temp[j + 1]] = [temp[j + 1], temp[j]];
-                    setArray([...temp]);
+                    [a[j], a[j + 1]] = [a[j + 1], a[j]];
+
+                    animateArrayUpdate();
+                    setArray([...a]);
 
                     swapped = true;
-                    await sleep(200);
-                    setSwapping([]);
+                    await nextStep();
                 }
+
+                setSwapping([]);
             }
 
-            setSorted(prev => [...prev, n - 1 - i]);
+            done.add(a.length - 1 - i);
+            setSorted([...done]);
+            setComparing([]);
 
             if (!swapped) break;
         }
 
-        setComparing([]);
-        setSwapping([]);
-        setSorted([...Array(n).keys()]);
-        setSorting(false);
+        return a;
     };
 
-    // ───────── SELECTION SORT (FIXED) ─────────
-    const selectionSort = async () => {
-        if (sorting) return;
-        setSorting(true);
+    // Selection Sort
+    const selectionSort = async (arr: ArrayItem[]) => {
+        const a = [...arr];
+        const done = new Set<number>();
 
-        setComparing([]);
-        setSwapping([]);
-        setSorted([]);
-
-        let temp = [...array];
-        const n = temp.length;
-
-        for (let i = 0; i < n - 1; i++) {
+        for (let i = 0; i < a.length - 1; i++) {
             let minIndex = i;
 
-            for (let j = i + 1; j < n; j++) {
+            for (let j = i + 1; j < a.length; j++) {
                 setComparing([minIndex, j]);
-                await sleep(200);
+                await nextStep();
 
-                if (temp[j] < temp[minIndex]) {
+                if (a[j].value < a[minIndex].value) {
                     minIndex = j;
                 }
             }
 
             if (minIndex !== i) {
                 setSwapping([i, minIndex]);
-                popBars([i, minIndex]);
 
-                [temp[i], temp[minIndex]] = [temp[minIndex], temp[i]];
-                setArray([...temp]);
+                [a[i], a[minIndex]] = [a[minIndex], a[i]];
 
-                await sleep(200);
+                animateArrayUpdate();
+                setArray([...a]);
+
+                await nextStep();
                 setSwapping([]);
             }
 
-            setSorted(prev => [...prev, i]);
+            done.add(i);
+            setSorted([...done]);
+            setComparing([]);
         }
 
-        setComparing([]);
-        setSwapping([]);
-        setSorted([...Array(n).keys()]);
-        setSorting(false);
+        return a;
     };
 
-    // ───────── INSERTION SORT (cleaned) ─────────
-    const insertionSort = async () => {
-        if (sorting) return;
-        setSorting(true);
+    // Insertion Sort
+    const insertionSort = async (arr: ArrayItem[]) => {
+        const a = [...arr];
 
-        setComparing([]);
-        setSwapping([]);
-        setSorted([]);
+        for (let i = 1; i < a.length; i++) {
+            let j = i;
 
-        let temp = [...array];
-        const n = temp.length;
+            while (
+                j > 0 &&
+                a[j - 1].value > a[j].value
+            ) {
+                setComparing([j - 1, j]);
+                await nextStep();
 
-        for (let i = 1; i < n; i++) {
-            let key = temp[i];
-            let j = i - 1;
+                setSwapping([j - 1, j]);
 
-            setComparing([i]);
-            await sleep(150);
+                [a[j - 1], a[j]] = [a[j], a[j - 1]];
 
-            while (j >= 0 && temp[j] > key) {
-                setComparing([j, j + 1]);
-                setSwapping([j, j + 1]);
+                animateArrayUpdate();
+                setArray([...a]);
 
-                popBars([j, j + 1]);
-
-                temp[j + 1] = temp[j];
-                setArray([...temp]);
-
-                await sleep(180);
+                await nextStep();
 
                 setSwapping([]);
                 j--;
             }
 
-            temp[j + 1] = key;
-            setArray([...temp]);
+            setSorted(
+                Array.from({ length: i + 1 }, (_, index) => index)
+            );
+
+            setComparing([]);
         }
 
-        setSorted([...Array(n).keys()]);
-        setComparing([]);
-        setSorting(false);
+        return a;
     };
 
-    // ───────── QUICK SORT (FIXED VISUAL STATE) ─────────
-    const partition = async (arr: any[], low: number, high: number) => {
-        const pivot = arr[high];
-        let i = low - 1;
+    // Merge Sort
+    const mergeSort = async (arr: ArrayItem[]) => {
+        const a = [...arr];
 
-        for (let j = low; j < high; j++) {
-            setComparing([j, high]);
-            await sleep(150);
+        const merge = async (
+            left: number,
+            mid: number,
+            right: number
+        ): Promise<ArrayItem[]> => {
+            const temp = a.slice(left, right + 1);
+            let i = 0;
+            let j = mid - left + 1;
+            let k = left;
 
-            if (arr[j] < pivot) {
+            const leftSize = mid - left + 1;
+            const rightSize = right - mid;
+
+            while (i < leftSize && j < leftSize + rightSize) {
+                setComparing([left + i, left + (j - (mid - left + 1))]);
+                await nextStep();
+
+                if (temp[j].value < temp[i].value) {
+                    a[k] = temp[j];
+                    j++;
+                } else {
+                    a[k] = temp[i];
+                    i++;
+                }
+
+                animateArrayUpdate();
+                setArray([...a]);
+                await nextStep();
+                k++;
+            }
+
+            while (i < leftSize) {
+                a[k] = temp[i];
                 i++;
+                k++;
+            }
 
-                setSwapping([i, j]);
-                popBars([i, j]);
+            while (j < leftSize + rightSize) {
+                a[k] = temp[j];
+                j++;
+                k++;
+            }
 
-                [arr[i], arr[j]] = [arr[j], arr[i]];
-                setArray([...arr]);
+            return a;
+        };
 
-                await sleep(150);
+        const sort = async (
+            left: number,
+            right: number
+        ): Promise<void> => {
+            if (left >= right) return;
+
+            const mid = Math.floor((left + right) / 2);
+
+            await sort(left, mid);
+            await sort(mid + 1, right);
+
+            await merge(left, mid, right);
+        };
+
+        await sort(0, a.length - 1);
+
+        return a;
+    };
+
+    // Quick Sort
+    const quickSort = async (arr: ArrayItem[]) => {
+        const a = [...arr];
+
+        const partition = async (
+            low: number,
+            high: number
+        ): Promise<number> => {
+            const pivot = a[high].value;
+            let i = low - 1;
+
+            setComparing([high]);
+            await nextStep();
+
+            for (let j = low; j < high; j++) {
+                setComparing([j, high]);
+                await nextStep();
+
+                if (a[j].value < pivot) {
+                    i++;
+
+                    if (i !== j) {
+                        setSwapping([i, j]);
+
+                        [a[i], a[j]] = [a[j], a[i]];
+
+                        animateArrayUpdate();
+                        setArray([...a]);
+
+                        await nextStep();
+                        setSwapping([]);
+                    }
+                }
+            }
+
+            if (i + 1 !== high) {
+                setSwapping([i + 1, high]);
+
+                [a[i + 1], a[high]] = [a[high], a[i + 1]];
+
+                animateArrayUpdate();
+                setArray([...a]);
+
+                await nextStep();
                 setSwapping([]);
             }
-        }
 
-        setSwapping([i + 1, high]);
-        await sleep(150);
+            return i + 1;
+        };
 
-        [arr[i + 1], arr[high]] = [arr[high], arr[i + 1]];
-        setArray([...arr]);
+        const sort = async (
+            low: number,
+            high: number
+        ): Promise<void> => {
+            if (low >= high) return;
 
-        setSwapping([]);
-        return i + 1;
+            const pivotIndex = await partition(low, high);
+
+            await sort(low, pivotIndex - 1);
+            await sort(pivotIndex + 1, high);
+        };
+
+        await sort(0, a.length - 1);
+
+        return a;
     };
 
-    const quickSortHelper = async (arr: any[], low: number, high: number) => {
-        if (low >= high) return;
+    // Heap Sort
+    const heapSort = async (arr: ArrayItem[]) => {
+        const a = [...arr];
+        const n = a.length;
 
-        const pi = await partition(arr, low, high);
+        const heapify = async (size: number, root: number) => {
+            let largest = root;
+            const left = 2 * root + 1;
+            const right = 2 * root + 2;
 
-        await quickSortHelper(arr, low, pi - 1);
-        await quickSortHelper(arr, pi + 1, high);
-    };
+            setComparing([largest, left]);
+            await nextStep();
 
-    const QuickSort = async () => {
-        if (sorting) return;
-        setSorting(true);
-
-        setComparing([]);
-        setSwapping([]);
-        setSorted([]);
-
-        let temp = [...array];
-        await quickSortHelper(temp, 0, temp.length - 1);
-
-        setSorted([...Array(temp.length).keys()]);
-        setSorting(false);
-    };
-
-    const resetArray = () => {
-        if (sorting) return;
-
-        setArray([...INITIAL_ARRAY]);
-        setComparing([]);
-        setSwapping([]);
-        setSorted([]);
-
-        scaleAnims.forEach(a => a.setValue(1));
-    };
-
-
-
-
-    // ───────── MERGE SORT ─────────
-    const merge = async (arr: any[], left: number, mid: number, right: number) => {
-        const leftArr = arr.slice(left, mid + 1);
-        const rightArr = arr.slice(mid + 1, right + 1);
-
-        let i = 0, j = 0, k = left;
-
-        while (i < leftArr.length && j < rightArr.length) {
-            setComparing([left + i, mid + 1 + j]);
-            await sleep(150);
-
-            if (leftArr[i] <= rightArr[j]) {
-                arr[k] = leftArr[i];
-                i++;
-            } else {
-                arr[k] = rightArr[j];
-                j++;
+            if (
+                left < size &&
+                a[left].value > a[largest].value
+            ) {
+                largest = left;
             }
 
-            setSwapping([k]);
-            popBars([k]);
-            setArray([...arr]);
-            await sleep(100);
-            setSwapping([]);
-            k++;
-        }
+            setComparing([largest, right]);
+            await nextStep();
 
-        while (i < leftArr.length) {
-            arr[k] = leftArr[i];
-            setSwapping([k]);
-            popBars([k]);
-            setArray([...arr]);
-            await sleep(100);
-            setSwapping([]);
-            i++;
-            k++;
-        }
+            if (
+                right < size &&
+                a[right].value > a[largest].value
+            ) {
+                largest = right;
+            }
 
-        while (j < rightArr.length) {
-            arr[k] = rightArr[j];
-            setSwapping([k]);
-            popBars([k]);
-            setArray([...arr]);
-            await sleep(100);
-            setSwapping([]);
-            j++;
-            k++;
-        }
-    };
+            if (largest !== root) {
+                setSwapping([root, largest]);
 
-    const mergeSortHelper = async (arr: any[], left: number, right: number) => {
-        if (left >= right) return;
+                [a[root], a[largest]] = [a[largest], a[root]];
 
-        const mid = Math.floor((left + right) / 2);
-        await mergeSortHelper(arr, left, mid);
-        await mergeSortHelper(arr, mid + 1, right);
-        await merge(arr, left, mid, right);
-    };
+                animateArrayUpdate();
+                setArray([...a]);
 
-    const mergeSort = async () => {
-        if (sorting) return;
-        setSorting(true);
+                await nextStep();
+                setSwapping([]);
 
-        setComparing([]);
-        setSwapping([]);
-        setSorted([]);
-
-        let temp = [...array];
-        await mergeSortHelper(temp, 0, temp.length - 1);
-
-        setSorted([...Array(temp.length).keys()]);
-        setComparing([]);
-        setSorting(false);
-    };
-
-    // ───────── HEAP SORT ─────────
-    const heapify = async (arr: any[], n: number, i: number) => {
-        let largest = i;
-        const left = 2 * i + 1;
-        const right = 2 * i + 2;
-
-        setComparing([i, left < n ? left : i, right < n ? right : i].filter(x => x < n));
-        await sleep(150);
-
-        if (left < n && arr[left] > arr[largest]) {
-            largest = left;
-        }
-
-        if (right < n && arr[right] > arr[largest]) {
-            largest = right;
-        }
-
-        if (largest !== i) {
-            setSwapping([i, largest]);
-            popBars([i, largest]);
-
-            [arr[i], arr[largest]] = [arr[largest], arr[i]];
-            setArray([...arr]);
-
-            await sleep(150);
-            setSwapping([]);
-
-            await heapify(arr, n, largest);
-        }
-    };
-
-    const heapSort = async () => {
-        if (sorting) return;
-        setSorting(true);
-
-        setComparing([]);
-        setSwapping([]);
-        setSorted([]);
-
-        let temp = [...array];
-        const n = temp.length;
+                await heapify(size, largest);
+            }
+        };
 
         for (let i = Math.floor(n / 2) - 1; i >= 0; i--) {
-            await heapify(temp, n, i);
+            await heapify(n, i);
         }
 
         for (let i = n - 1; i > 0; i--) {
             setSwapping([0, i]);
-            popBars([0, i]);
 
-            [temp[0], temp[i]] = [temp[i], temp[0]];
-            setArray([...temp]);
+            [a[0], a[i]] = [a[i], a[0]];
 
-            await sleep(200);
+            animateArrayUpdate();
+            setArray([...a]);
+
+            await nextStep();
             setSwapping([]);
 
-            setSorted(prev => [...prev, i]);
-            await heapify(temp, i, 0);
+            await heapify(i, 0);
         }
 
-        setComparing([]);
-        setSwapping([]);
-        setSorted([...Array(n).keys()]);
-        setSorting(false);
+        return a;
     };
 
+    // Start sorting
+    const startSort = async () => {
+        if (sortingRef.current || array.length < 2) return;
 
-    const styles = getStyles(theme);
+        sortingRef.current = true;
+        isPausedRef.current = false;
+
+        setIsPaused(false);
+        setSorting(true);
+        resetHighlights();
+
+        try {
+            let result = [...array];
+
+            switch (algorithm) {
+                case 'bubble':
+                    result = await bubbleSort(array);
+                    break;
+
+                case 'selection':
+                    result = await selectionSort(array);
+                    break;
+
+                case 'insertion':
+                    result = await insertionSort(array);
+                    break;
+            }
+
+            setArray(result);
+            setSorted(result.map((_, index) => index));
+        } catch (error) {
+            console.error('Sorting failed:', error);
+            resetHighlights();
+        } finally {
+            sortingRef.current = false;
+            isPausedRef.current = false;
+
+            setSorting(false);
+            setIsPaused(false);
+            setComparing([]);
+            setSwapping([]);
+        }
+    };
+
+    // Pause / Resume
+    const togglePause = () => {
+        if (!sortingRef.current) return;
+
+        const next = !isPausedRef.current;
+
+        isPausedRef.current = next;
+        setIsPaused(next);
+    };
+
+    // Determine box color
+    const getBoxColor = (index: number) => {
+        if (swapping.includes(index)) return theme.error;
+        if (comparing.includes(index)) return theme.warning;
+        if (sorted.includes(index)) return theme.success;
+
+        return theme.primary;
+    };
 
     return (
         <View style={styles.container}>
 
+            {/* Input */}
+            <View style={styles.inputContainer}>
+                <TextInput
+                    style={styles.input}
+                    value={input}
+                    onChangeText={setInput}
+                    placeholder="Enter number"
+                    keyboardType="numeric"
+                    editable={!sorting}
+                />
+            </View>
+
+            {/* Array Visualization */}
             <View style={styles.arrayContainer}>
-                {array.map((item, index) => (
-                    <Animated.View
-                        key={index}
-                        style={[
-                            styles.box,
-                            {
-                                backgroundColor: getBarColor(index),
-                                transform: [{ scale: scaleAnims[index] }],
-                            },
-                        ]}
-                    >
-                        <Text style={styles.boxText}>{item}</Text>
-                    </Animated.View>
-                ))}
-            </View>
+                {array.map((item, index) => {
+                    const active =
+                        comparing.includes(index) ||
+                        swapping.includes(index);
 
-
-            <View style={styles.legendContainer}>
-                {legendData.map((item) => (
-                    <View key={item.label} style={styles.legendContainer}>
-                        <View
+                    return (
+                        <Animated.View
+                            key={item.id}
                             style={[
-                                styles.legendDot,
-                                { backgroundColor: item.color },
+                                styles.box,
+                                {
+                                    backgroundColor: getBoxColor(index),
+                                    transform: [
+                                        {
+                                            scale: active ? scaleAnim : 1,
+                                        },
+                                    ],
+                                },
                             ]}
-                        />
-                        <Text style={[styles.legendText, { color: theme.text }]}>
-                            {item.label}
-                        </Text>
-                    </View>
-                ))}
-
+                        >
+                            <Text style={styles.boxText}>
+                                {item.value}
+                            </Text>
+                        </Animated.View>
+                    );
+                })}
             </View>
 
+            {/* Legend */}
+            <View style={styles.legendContainer}>
+                <View style={styles.legendItem}>
+                    <View
+                        style={[
+                            styles.legendDot,
+                            { backgroundColor: theme.warning },
+                        ]}
+                    />
+                    <Text style={[styles.legendText, { color: theme.textSecondary }]}>
+                        Comparing
+                    </Text>
+                </View>
+
+                <View style={styles.legendItem}>
+                    <View
+                        style={[
+                            styles.legendDot,
+                            { backgroundColor: theme.error },
+                        ]}
+                    />
+                    <Text style={[styles.legendText, { color: theme.textSecondary }]}>
+                        Swapping
+                    </Text>
+                </View>
+
+                <View style={styles.legendItem}>
+                    <View
+                        style={[
+                            styles.legendDot,
+                            { backgroundColor: theme.success },
+                        ]}
+                    />
+                    <Text style={[styles.legendText, { color: theme.textSecondary }]}>
+                        Sorted
+                    </Text>
+                </View>
+            </View>
+
+            {/* Array Controls */}
             <View style={styles.buttonContainer}>
-                <Pressable style={styles.button} onPress={bubbleSort}>
-                    <Text style={styles.buttonText}>Bubble</Text>
+                <Pressable
+                    onPress={addElement}
+                    style={[styles.button, sorting && styles.buttonDisabled]}
+                    disabled={sorting}
+                >
+                    <Text style={styles.buttonText}>Add Element</Text>
                 </Pressable>
 
-                <Pressable style={styles.button} onPress={selectionSort}>
-                    <Text style={styles.buttonText}>Selection</Text>
+                <Pressable
+                    onPress={clearArray}
+                    style={[styles.button, sorting && styles.buttonDisabled]}
+                    disabled={sorting}
+                >
+                    <Text style={styles.buttonText}>Clear Array</Text>
                 </Pressable>
 
-                <Pressable style={styles.button} onPress={insertionSort}>
-                    <Text style={styles.buttonText}>Insertion</Text>
+                <Pressable
+                    onPress={randomizeArray}
+                    style={[styles.button, sorting && styles.buttonDisabled]}
+                    disabled={sorting}
+                >
+                    <Text style={styles.buttonText}>Random</Text>
+                </Pressable>
+                <Pressable
+                    onPress={() => mergeSort(array)}
+                    style={[styles.button, sorting && styles.buttonDisabled]}
+                    disabled={sorting}
+                >
+                    <Text style={styles.buttonText}>Merge Sort</Text>
+                </Pressable>
+                <Pressable
+                    onPress={() => quickSort(array)}
+                    style={[styles.button, sorting && styles.buttonDisabled]}
+                    disabled={sorting}
+                >
+                    <Text style={styles.buttonText}>Quick Sort</Text>
+                </Pressable>
+                <Pressable
+                    onPress={() => heapSort(array)}
+                    style={[styles.button, sorting && styles.buttonDisabled]}
+                    disabled={sorting}
+                >
+                    <Text style={styles.buttonText}>Heap Sort</Text>
                 </Pressable>
 
-                <Pressable style={styles.button} onPress={QuickSort}>
-                    <Text style={styles.buttonText}>QuickSort</Text>
-                </Pressable>
-
-                <Pressable style={styles.button} onPress={mergeSort}>
-                    <Text style={styles.buttonText}>MergeSort</Text>
-                </Pressable>
-
-                <Pressable style={styles.button} onPress={heapSort}>
-                    <Text style={styles.boxText}>HeapSort</Text>
-                </Pressable>
-                <Pressable style={styles.button} onPress={resetArray}>
-                    <Text style={styles.buttonText}>Reset</Text>
-                </Pressable>
             </View>
 
+            {/* Algorithm Controls */}
+            <View style={styles.buttonContainer}>
+                {(['bubble', 'selection', 'insertion'] as Algorithm[]).map(
+                    (algo) => (
+                        <Pressable
+                            key={algo}
+                            onPress={() => setAlgorithm(algo)}
+                            style={[
+                                styles.button,
+                                algorithm === algo && styles.buttonActive,
+                                sorting && styles.buttonDisabled,
+                            ]}
+                            disabled={sorting}
+                        >
+                            <Text style={styles.buttonText}>
+                                {algo.charAt(0).toUpperCase() + algo.slice(1)} Sort
+                            </Text>
+                        </Pressable>
+                    )
+                )}
+
+                <Pressable
+                    onPress={togglePause}
+                    style={[
+                        styles.button,
+                        sorting && styles.buttonActive,
+                        !sorting && styles.buttonDisabled,
+                    ]}
+                    disabled={!sorting}
+                >
+                    <Text style={styles.buttonText}>
+                        {isPaused ? 'Resume' : 'Pause'}
+                    </Text>
+                </Pressable>
+
+                <Pressable
+                    onPress={startSort}
+                    style={[
+                        styles.button,
+                        styles.sortButton,
+                        (sorting || array.length < 2) && styles.buttonDisabled,
+                    ]}
+                    disabled={sorting || array.length < 2}
+                >
+                    <Text style={styles.buttonText}>
+                        {sorting ? 'Sorting...' : 'Start Sort'}
+                    </Text>
+                </Pressable>
+            </View>
         </View>
     );
 };
 
-const getStyles = (theme: any) => StyleSheet.create({
-    container: {
-        flex: 1,
-        padding: 20,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
+const getStyles = (theme: any) =>
+    StyleSheet.create({
+        container: {
+            flex: 1,
+            padding: 20,
+            justifyContent: 'center',
+            alignItems: 'center',
+        },
 
-    arrayContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 24,
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-    },
+        inputContainer: {
+            width: '100%',
+            marginBottom: 8,
+        },
 
-    box: {
-        width: 45,
-        height: 45,
-        borderRadius: 8,
-        margin: 4,
-        justifyContent: 'center',
-        alignItems: 'center',
-        elevation: 3,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 3,
-    },
+        input: {
+            borderWidth: 1,
+            borderColor: theme.border,
+            borderRadius: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            marginBottom: 16,
+            width: '100%',
+            backgroundColor: theme.background,
+            color: theme.text,
+            fontSize: 16,
+        },
 
-    boxText: {
-        color: 'white',
-        fontWeight: 'bold',
-        fontSize: 14,
-    },
+        arrayContainer: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            marginBottom: 16,
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+        },
 
-    legendContainer: {
-        flexDirection: 'row',
-        marginBottom: 28,
-        gap: 16,
-    },
+        box: {
+            width: 45,
+            height: 45,
+            borderRadius: 8,
+            margin: 4,
+            justifyContent: 'center',
+            alignItems: 'center',
+            elevation: 3,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.2,
+            shadowRadius: 3,
+        },
 
-    legendItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
+        boxText: {
+            color: 'white',
+            fontWeight: 'bold',
+            fontSize: 14,
+        },
 
-    legendDot: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
-    },
+        legendContainer: {
+            flexDirection: 'row',
+            marginBottom: 20,
+            gap: 16,
+        },
 
-    legendText: {
-        fontSize: 12,
-        fontWeight: '500',
-    },
+        legendItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+        },
 
-    buttonContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-    },
+        legendDot: {
+            width: 12,
+            height: 12,
+            borderRadius: 6,
+        },
 
-    button: {
-        paddingVertical: 10,
-        paddingHorizontal: 16,
-        borderRadius: 10,
-        backgroundColor: theme.primary,
-        margin: 6,
-        minWidth: 120,
-        alignItems: 'center',
-    },
+        legendText: {
+            fontSize: 12,
+            fontWeight: '500',
+        },
 
-    buttonDisabled: {
-        opacity: 0.5,
-    },
+        buttonContainer: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            marginBottom: 8,
+        },
 
-    buttonText: {
-        color: 'white',
-        fontWeight: '600',
-    },
-});
+        button: {
+            paddingVertical: 10,
+            paddingHorizontal: 16,
+            borderRadius: 10,
+            backgroundColor: theme.primary,
+            margin: 6,
+            minWidth: 100,
+            alignItems: 'center',
+        },
+
+        buttonActive: {
+            backgroundColor: theme.secondary,
+            borderWidth: 2,
+            borderColor: theme.primary,
+        },
+
+        sortButton: {
+            backgroundColor: theme.success,
+        },
+
+        buttonDisabled: {
+            opacity: 0.5,
+        },
+
+        buttonText: {
+            color: 'white',
+            fontWeight: '600',
+        },
+    });
+
 export default SortingVisual;
+

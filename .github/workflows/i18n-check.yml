@@ -1,0 +1,30 @@
+name: i18n check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "AlgoTrainer/lib/i18n.ts"
+      - "AlgoTrainer/scripts/translate.mjs"
+      - ".github/workflows/i18n-check.yml"
+  pull_request:
+    paths:
+      - "AlgoTrainer/lib/i18n.ts"
+      - "AlgoTrainer/scripts/translate.mjs"
+      - ".github/workflows/i18n-check.yml"
+
+jobs:
+  check-translations:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: AlgoTrainer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: AlgoTrainer/package-lock.json
+      - run: npm ci
+      - run: npm run translate:check
