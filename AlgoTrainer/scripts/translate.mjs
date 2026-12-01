@@ -34,6 +34,7 @@ const LANG_CODES = {
   zh: 'zh-CN',
   ja: 'ja',
   ar: 'ar',
+  pt: 'pt',
 };
 
 const TARGET_LANGS = Object.keys(LANG_CODES).filter((l) => l !== 'en');
@@ -220,21 +221,25 @@ async function main() {
 
   let totalTranslated = 0;
   let totalMissing = 0;
-
   for (const lang of langs) {
-    if (!translations[lang]) {
-      console.warn(`⚠️   No existing object for "${lang}" — skipping`);
-      continue;
-    }
-
     console.log(`\n── ${lang.toUpperCase()} ────────────────────────────────`);
 
+    const isNew = !translations[lang];
+    if (isNew) {
+      if (CHECK) {
+        totalMissing += enLeaves.length;
+        console.log(`  📝  ${enLeaves.length} keys missing ("${lang}" not created yet)`);
+        continue;
+      }
+      console.log(`🆕  No "${lang}" object — cloning English as template`);
+      translations[lang] = JSON.parse(JSON.stringify(translations.en));
+    }
     // Collect leaves needing translation
     const scalars = [];
     const arrays = [];
     for (const leaf of enLeaves) {
       const existing = getNestedValue(translations[lang], leaf.path);
-      if (!FORCE && existing !== undefined) continue;
+      if (!FORCE && !isNew && existing !== undefined) continue;
       if (leaf.isArray) arrays.push(leaf);
       else if (typeof leaf.value === 'string') scalars.push(leaf);
     }
@@ -246,7 +251,7 @@ async function main() {
     if (CHECK) {
       totalMissing += total;
       const sample = [...scalars.slice(0, 10).map((l) => l.path.join('.')),
-                      ...arrays.slice(0, 5).map((l) => `${l.path.join('.')}[]`)];
+      ...arrays.slice(0, 5).map((l) => `${l.path.join('.')}[]`)];
       for (const p of sample) console.log(`    ✗ ${p}`);
       if (total > sample.length) console.log(`    … and ${total - sample.length} more`);
       continue;

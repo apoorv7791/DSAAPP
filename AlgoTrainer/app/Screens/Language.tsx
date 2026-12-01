@@ -21,6 +21,7 @@ const LANGUAGES: { code: LanguageType; label: string; native: string; flag: stri
     { code: 'zh', label: 'Chinese', native: '中文', flag: '🇨🇳' },
     { code: 'ja', label: 'Japanese', native: '日本語', flag: '🇯🇵' },
     { code: 'ar', label: 'Arabic', native: 'العربية', flag: '🇸🇦' },
+    { code: 'pt', label: 'Portuguese', native: 'Português', flag: '🇧🇷' },
 ];
 
 const Language = () => {
