@@ -4,8 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { ThemeContext } from "@/theme/ThemeContext";
 
 const { width } = Dimensions.get("window");
-const CANVAS_SIZE = width - 40;
-const NODE_RADIUS = 25;
+const CANVAS_SIZE = width - 25;
+const NODE_RADIUS = 21;
 const SPEED = 2;
 
 interface Node {
