@@ -146,6 +146,9 @@ const getStyles = (theme: any) =>
       color: theme.text,
       lineHeight: 22,
     },
+    emailLink: {
+      textDecorationLine: "underline",
+    },
     linkBtn: {
       marginTop: 8,
       paddingVertical: 14,
