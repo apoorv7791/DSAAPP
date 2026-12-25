@@ -163,7 +163,7 @@ const HomeScreen = () => {
         <Card theme={theme} variant="elevated" style={styles.progressCard}>
           <View style={styles.progressHeader}>
             <Text style={[typography.h3, { color: theme.text }]}>
-              Your Progress
+              {t("home.yourProgress")}
             </Text>
             <View style={styles.streakBadge}>
               <Text style={styles.streakFlame}>🔥</Text>
@@ -171,7 +171,7 @@ const HomeScreen = () => {
                 {isLoggedIn && streak.loaded ? streak.currentStreak : 0}
               </Text>
               <Text style={[styles.streakLabel, { color: theme.textSecondary }]}>
-                {streak.currentStreak === 1 ? "day" : "days"}
+                {streak.currentStreak === 1 ? t("home.day") : t("home.days")}
               </Text>
             </View>
           </View>
@@ -184,7 +184,7 @@ const HomeScreen = () => {
               <Text
                 style={[typography.labelSmall, { color: theme.textSecondary }]}
               >
-                Completed
+                {t("home.completed")}
               </Text>
             </View>
             <View style={styles.statDivider} />
@@ -195,7 +195,7 @@ const HomeScreen = () => {
               <Text
                 style={[typography.labelSmall, { color: theme.textSecondary }]}
               >
-                Remaining
+                {t("home.remaining")}
               </Text>
             </View>
             <View style={styles.statDivider} />
@@ -206,7 +206,7 @@ const HomeScreen = () => {
               <Text
                 style={[typography.labelSmall, { color: theme.textSecondary }]}
               >
-                Done
+                {t("home.done")}
               </Text>
             </View>
           </View>
@@ -237,7 +237,7 @@ const HomeScreen = () => {
                       { color: theme.textSecondary },
                     ]}
                   >
-                    Continue Learning
+                    {t("home.continueLearning")}
                   </Text>
                   <Text
                     style={[
@@ -245,7 +245,7 @@ const HomeScreen = () => {
                       { color: theme.text, marginTop: 4 },
                     ]}
                   >
-                    {nextTopic.label}
+                    {t(nextTopic.labelKey)}
                   </Text>
                 </View>
                 <Ionicons
@@ -270,7 +270,7 @@ const HomeScreen = () => {
           },
         ]}
       >
-        Quick Access
+        {t("home.quickAccess")}
       </Text>
     </>
   );

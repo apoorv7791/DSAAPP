@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { ThemeContext } from "@/theme/ThemeContext";
+import { useTranslation } from "@/app/context/LanguageContext";
 import React, { useContext, useState } from "react";
 import {
   StyleSheet,
@@ -15,6 +16,7 @@ const ForgotPassword = () => {
   const { theme } = useContext(ThemeContext);
   const styles = getStyles(theme);
   const router = useRouter();
+  const { t } = useTranslation();
 
   const [email, setEmail] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
@@ -24,7 +26,7 @@ const ForgotPassword = () => {
   const handleSubmit = async () => {
     setErrorMsg("");
     if (!email.trim()) {
-      setErrorMsg("Please enter your email");
+      setErrorMsg(t("forgot.enterEmail"));
       return;
     }
     setLoading(true);
@@ -41,13 +43,13 @@ const ForgotPassword = () => {
   if (sent) {
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>Check your inbox</Text>
+        <Text style={styles.title}>{t("forgot.checkInboxTitle")}</Text>
         <Text style={styles.subtitle}>
-          We sent a password reset link to{"\n"}
+          {t("forgot.sentPrefix")}{"\n"}
           {email.trim()}
         </Text>
         <Pressable style={styles.button} onPress={() => router.back()}>
-          <Text style={styles.buttonText}>Back to Login</Text>
+          <Text style={styles.buttonText}>{t("forgot.backToLogin")}</Text>
         </Pressable>
       </View>
     );
@@ -59,13 +61,11 @@ const ForgotPassword = () => {
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.title}>Forgot Password</Text>
-      <Text style={styles.subtitle}>
-        Enter your email and we{`'`}ll send you a reset link.
-      </Text>
+      <Text style={styles.title}>{t("forgot.title")}</Text>
+      <Text style={styles.subtitle}>{t("forgot.subtitle")}</Text>
 
       <TextInput
-        placeholder="Enter your email"
+        placeholder={t("forgot.placeholder")}
         placeholderTextColor={theme.textSecondary}
         style={styles.input}
         value={email}
@@ -82,12 +82,12 @@ const ForgotPassword = () => {
         disabled={loading}
       >
         <Text style={styles.buttonText}>
-          {loading ? "Sending..." : "Send Reset Link"}
+          {loading ? t("forgot.sending") : t("forgot.sendBtn")}
         </Text>
       </Pressable>
 
       <Pressable style={styles.backLink} onPress={() => router.back()}>
-        <Text style={styles.backLinkText}>Back to Login</Text>
+        <Text style={styles.backLinkText}>{t("forgot.backToLogin")}</Text>
       </Pressable>
     </ScrollView>
   );

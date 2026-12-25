@@ -228,7 +228,7 @@ const Learn: React.FC = () => {
             <Text
               style={[typography.labelMedium, { color: theme.textSecondary }]}
             >
-              {item.topics.length} topics
+              {item.topics.length} {t("learn.topicsCount")}
             </Text>
           </View>
           <View style={styles.progressBadge}>
@@ -260,7 +260,7 @@ const Learn: React.FC = () => {
         style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 }}
       >
         <Text style={[typography.h2, { color: theme.text }]}>
-          Explore Topics
+          {t("learn.exploreTitle")}
         </Text>
         <Text
           style={[
@@ -268,7 +268,7 @@ const Learn: React.FC = () => {
             { color: theme.textSecondary, marginTop: 4 },
           ]}
         >
-          Select a category to start learning
+          {t("learn.exploreSubtitle")}
         </Text>
       </View>
       <FlatList

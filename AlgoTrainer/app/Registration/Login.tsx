@@ -145,7 +145,7 @@ const Login = () => {
 
             <Pressable onPress={() => router.push('/Screens/ForgotPassword')}>
                 <Text style={[styles.linkText, { color: theme.textSecondary, fontSize: 14, marginTop: 12 }]}>
-                    Forgot password?
+                    {t('auth.forgotPassword')}
                 </Text>
             </Pressable>
 

@@ -9,23 +9,25 @@ import {
 import { ThemeContext } from "@/theme/ThemeContext";
 import { supabase } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
+import { useTranslation } from "@/app/context/LanguageContext";
 
 const Email = () => {
   const { theme } = useContext(ThemeContext);
   const styles = getStyles(theme);
+  const { t } = useTranslation();
 
   const [newEmail, setNewEmail] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleUpdate = async () => {
     if (!newEmail.trim()) {
-      showToast("Please enter a new email");
+      showToast(t("email.enterEmail"));
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(newEmail)) {
-      showToast("Please enter a valid email address");
+      showToast(t("email.invalidEmail"));
       return;
     }
 
@@ -36,11 +38,11 @@ const Email = () => {
       if (error) {
         showToast(error.message);
       } else {
-        showToast("Confirmation sent to new email ✉️");
+        showToast(t("email.confirmationSent"));
         setNewEmail("");
       }
     } catch (err: any) {
-      showToast(err?.message || "Something went wrong");
+      showToast(err?.message || t("auth.somethingWrong"));
     } finally {
       setLoading(false);
     }
@@ -48,17 +50,14 @@ const Email = () => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Update Email</Text>
-      <Text style={styles.subheading}>
-        Enter your new email address. A confirmation link will be sent to verify
-        it.
-      </Text>
+      <Text style={styles.heading}>{t("email.title")}</Text>
+      <Text style={styles.subheading}>{t("email.subtitle")}</Text>
 
-      <Text style={styles.label}>New Email Address</Text>
+      <Text style={styles.label}>{t("email.label")}</Text>
 
       <TextInput
         style={styles.input}
-        placeholder="Enter new email"
+        placeholder={t("email.placeholder")}
         placeholderTextColor={theme.textTertiary}
         value={newEmail}
         onChangeText={setNewEmail}
@@ -72,7 +71,7 @@ const Email = () => {
         disabled={loading}
       >
         <Text style={styles.saveBtnText}>
-          {loading ? "Updating..." : "Update Email"}
+          {loading ? t("email.updating") : t("email.updateBtn")}
         </Text>
       </Pressable>
     </ScrollView>

@@ -50,6 +50,7 @@ const config: ExpoConfig = {
     ],
     "expo-localization",
     "expo-font",
+    "expo-notifications",
   ],
   experiments: {
     typedRoutes: true,

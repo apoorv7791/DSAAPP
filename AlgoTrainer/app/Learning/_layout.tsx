@@ -1,7 +1,14 @@
 import React from 'react';
-import { Stack } from 'expo-router';
+import { Stack, Redirect } from 'expo-router';
+import { useAuth } from '@/auth/AuthContext';
 
 const LearnLayout = () => {
+    const { isLoggedIn, initialized } = useAuth();
+
+    if (initialized && !isLoggedIn) {
+        return <Redirect href="/Registration/Login" />;
+    }
+
     return (
         <Stack>
             <Stack.Screen name='difficulty' options={{ title: "Difficulty Level" }} />
@@ -10,7 +17,5 @@ const LearnLayout = () => {
         </Stack>
     );
 }
-
-
 
 export default LearnLayout;

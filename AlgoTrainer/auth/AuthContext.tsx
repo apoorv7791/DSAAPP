@@ -17,6 +17,8 @@ export type AuthUser = {
 
 interface AuthContextType {
     isLoggedIn: boolean;
+    /** True once the initial Supabase session check has completed. */
+    initialized: boolean;
     login: (userData: AuthUser) => void;
     logout: () => void;
     user: AuthUser | null;
@@ -37,6 +39,7 @@ export function authUserFromSupabase(user: User): AuthUser {
 
 const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [initialized, setInitialized] = useState(false);
     const [user, setUser] = useState<AuthUser | null>(null);
 
     const login = useCallback((userData: AuthUser) => {
@@ -54,6 +57,7 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
             if (session?.user) {
                 login(authUserFromSupabase(session.user));
             }
+            setInitialized(true);
         });
 
         const {
@@ -70,7 +74,7 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [login, logout]);
 
     return (
-        <AuthContext.Provider value={{ isLoggedIn, login, logout, user }}>
+        <AuthContext.Provider value={{ isLoggedIn, initialized, login, logout, user }}>
             {children}
         </AuthContext.Provider>
     );

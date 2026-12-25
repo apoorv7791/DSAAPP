@@ -33,7 +33,8 @@ async function apiCall<T>(
   });
 
   if (!response.ok) {
-    throw new Error(`API error: ${response.statusText}`);
+    const errorBody = await response.text();
+    throw new Error(`API error: ${response.status} ${response.statusText}${errorBody ? ` - ${errorBody}` : ""}`);
   }
 
   return response.json();

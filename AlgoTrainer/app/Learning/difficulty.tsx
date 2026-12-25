@@ -11,27 +11,22 @@ import { Ionicons } from "@expo/vector-icons";
 import { ThemeContext } from "@/theme/ThemeContext";
 import { supabase } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
+import { useTranslation } from "@/app/context/LanguageContext";
 
 const LEVELS = [
   {
     value: "beginner",
-    label: "Beginner",
     icon: "leaf-outline" as const,
-    desc: "New to DSA. Start with arrays, stacks, and basic sorting.",
     color: "#10b981",
   },
   {
     value: "intermediate",
-    label: "Intermediate",
     icon: "flame-outline" as const,
-    desc: "Comfortable with basics. Ready for trees, graphs, and recursion.",
     color: "#f59e0b",
   },
   {
     value: "advanced",
-    label: "Advanced",
     icon: "rocket-outline" as const,
-    desc: "Strong foundation. Tackle dynamic programming and complex algorithms.",
     color: "#ef4444",
   },
 ];
@@ -39,6 +34,7 @@ const LEVELS = [
 const Difficulty = () => {
   const { theme } = useContext(ThemeContext);
   const styles = getStyles(theme);
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
@@ -70,7 +66,7 @@ const Difficulty = () => {
 
   const handleSave = async () => {
     if (!selected) {
-      showToast("Please select a difficulty level");
+      showToast(t("difficulty.selectFirst"));
       return;
     }
 
@@ -81,7 +77,7 @@ const Difficulty = () => {
       } = await supabase.auth.getUser();
 
       if (!user) {
-        showToast("Please log in to save your difficulty");
+        showToast(t("difficulty.loginRequired"));
         return;
       }
 
@@ -92,9 +88,9 @@ const Difficulty = () => {
 
       if (error) throw error;
 
-      showToast(`Difficulty set to ${selected} 🚀`);
+      showToast(`${t("difficulty.setTo")} ${t(`difficulty.${selected}Label`)}`);
     } catch {
-      showToast("Failed to save difficulty. Try again.");
+      showToast(t("difficulty.saveFailed"));
     } finally {
       setLoading(false);
     }
@@ -115,10 +111,8 @@ const Difficulty = () => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Choose Difficulty</Text>
-      <Text style={styles.subheading}>
-        Pick the level that matches your current knowledge.
-      </Text>
+      <Text style={styles.heading}>{t("difficulty.heading")}</Text>
+      <Text style={styles.subheading}>{t("difficulty.subheading")}</Text>
 
       <View style={styles.optionsContainer}>
         {LEVELS.map((level) => {
@@ -147,9 +141,11 @@ const Difficulty = () => {
                     isSelected && { color: level.color },
                   ]}
                 >
-                  {level.label}
+                  {t(`difficulty.${level.value}Label`)}
                 </Text>
-                <Text style={styles.optionDesc}>{level.desc}</Text>
+                <Text style={styles.optionDesc}>
+                  {t(`difficulty.${level.value}Desc`)}
+                </Text>
               </View>
               {isSelected && (
                 <Ionicons
@@ -169,7 +165,7 @@ const Difficulty = () => {
         disabled={loading}
       >
         <Text style={styles.saveBtnText}>
-          {loading ? "Saving..." : "Save Difficulty"}
+          {loading ? t("difficulty.saving") : t("difficulty.saveBtn")}
         </Text>
       </Pressable>
     </ScrollView>

@@ -12,20 +12,17 @@ import { supabase } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
 import { guestProgress } from "@/lib/guestProgress";
 import { getBackendUrl } from "@/lib/appConfig";
+import { useTranslation } from "@/app/context/LanguageContext";
 
 const BACKEND_URL = getBackendUrl();
 
-const GOALS = [
-  { label: "5 min / day", value: 5, desc: "Just getting started" },
-  { label: "10 min / day", value: 10, desc: "Light practice" },
-  { label: "20 min / day", value: 20, desc: "Steady progress" },
-  { label: "30 min / day", value: 30, desc: "Serious learner" },
-  { label: "60 min / day", value: 60, desc: "Full focus mode" },
-];
+const GOALS = [5, 10, 20, 30, 60];
 
 const DailyGoal = () => {
   const { theme } = useContext(ThemeContext);
   const styles = getStyles(theme);
+  const { t, tArray } = useTranslation();
+  const goalDescs = tArray("dailyGoal.goalDescs");
   const [selected, setSelected] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
@@ -66,7 +63,7 @@ const DailyGoal = () => {
 
   const handleSave = async () => {
     if (selected === null) {
-      showToast("Please select a goal first");
+      showToast(t("dailyGoal.selectFirst"));
       return;
     }
 
@@ -78,14 +75,12 @@ const DailyGoal = () => {
       if (!token) {
         // Guest: save to local storage
         await guestProgress.setGoal(selected);
-        showToast(`Daily goal saved locally 🎯`);
+        showToast(t("dailyGoal.savedLocally"));
         return;
       }
 
       if (!BACKEND_URL) {
-        showToast(
-          "Cloud sync is unavailable right now. Please try again later.",
-        );
+        showToast(t("dailyGoal.cloudUnavailable"));
         return;
       }
 
@@ -100,9 +95,9 @@ const DailyGoal = () => {
 
       if (!res.ok) throw new Error("Failed to save");
 
-      showToast(`Daily goal set to ${selected} min/day 🎯`);
+      showToast(`${t("dailyGoal.goalSet")} ${selected} ${t("dailyGoal.perDay")}`);
     } catch {
-      showToast("Failed to save goal. Try again.");
+      showToast(t("dailyGoal.saveFailed"));
     } finally {
       setLoading(false);
     }
@@ -123,19 +118,17 @@ const DailyGoal = () => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Set Your Daily Goal</Text>
-      <Text style={styles.subheading}>
-        How much time do you want to spend learning each day?
-      </Text>
+      <Text style={styles.heading}>{t("dailyGoal.heading")}</Text>
+      <Text style={styles.subheading}>{t("dailyGoal.subheading")}</Text>
 
       <View style={styles.optionsContainer}>
-        {GOALS.map((goal) => {
-          const isSelected = selected === goal.value;
+        {GOALS.map((value, index) => {
+          const isSelected = selected === value;
           return (
             <Pressable
-              key={goal.value}
+              key={value}
               style={[styles.option, isSelected && styles.optionSelected]}
-              onPress={() => setSelected(goal.value)}
+              onPress={() => setSelected(value)}
             >
               <View style={styles.optionLeft}>
                 <Text
@@ -144,7 +137,7 @@ const DailyGoal = () => {
                     isSelected && styles.optionLabelSelected,
                   ]}
                 >
-                  {goal.label}
+                  {value} {t("settings.minutesPerDay")}
                 </Text>
                 <Text
                   style={[
@@ -152,7 +145,7 @@ const DailyGoal = () => {
                     isSelected && styles.optionDescSelected,
                   ]}
                 >
-                  {goal.desc}
+                  {goalDescs[index] ?? ""}
                 </Text>
               </View>
               <View style={[styles.radio, isSelected && styles.radioSelected]}>
@@ -169,7 +162,7 @@ const DailyGoal = () => {
         disabled={loading}
       >
         <Text style={styles.saveBtnText}>
-          {loading ? "Saving..." : "Save Goal"}
+          {loading ? t("dailyGoal.saving") : t("dailyGoal.saveBtn")}
         </Text>
       </Pressable>
     </ScrollView>

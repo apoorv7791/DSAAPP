@@ -14,11 +14,13 @@ import { LEARNING_TOPICS } from "@/lib/learningTopics";
 import { useLearningProgress } from "@/context/LearningProgressContext";
 import { createTypography } from "@/theme/Typography";
 import Card from "@/components/Card/Card";
+import { useTranslation } from "@/app/context/LanguageContext";
 
 const Progress = () => {
   const { theme } = useContext(ThemeContext);
   const styles = getStyles(theme);
   const typography = createTypography(theme);
+  const { t } = useTranslation();
   const { completedById, loaded, toggleTopic, refresh, isDone } =
     useLearningProgress();
 
@@ -69,29 +71,27 @@ const Progress = () => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Your Learning Dashboard</Text>
-      <Text style={styles.subheading}>
-        Track your progress across all topics
-      </Text>
+      <Text style={styles.heading}>{t("progressScreen.heading")}</Text>
+      <Text style={styles.subheading}>{t("progressScreen.subheading")}</Text>
 
       {/* Overall Progress Card */}
       <Card theme={theme} variant="elevated" style={styles.summaryCard}>
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryValue}>{completed}</Text>
-            <Text style={styles.summaryLabel}>Completed</Text>
+            <Text style={styles.summaryLabel}>{t("home.completed")}</Text>
           </View>
           <View style={styles.summaryDivider} />
           <View style={styles.summaryItem}>
             <Text style={styles.summaryValue}>
               {LEARNING_TOPICS.length - completed}
             </Text>
-            <Text style={styles.summaryLabel}>Remaining</Text>
+            <Text style={styles.summaryLabel}>{t("home.remaining")}</Text>
           </View>
           <View style={styles.summaryDivider} />
           <View style={styles.summaryItem}>
             <Text style={styles.summaryValue}>{percent}%</Text>
-            <Text style={styles.summaryLabel}>Done</Text>
+            <Text style={styles.summaryLabel}>{t("home.done")}</Text>
           </View>
         </View>
 
@@ -101,7 +101,7 @@ const Progress = () => {
       </Card>
 
       {/* Category Progress Cards */}
-      <Text style={styles.sectionTitle}>Category Breakdown</Text>
+      <Text style={styles.sectionTitle}>{t("progressScreen.categoryBreakdown")}</Text>
       <View style={styles.categoryGrid}>
         <Card theme={theme} variant="outlined" style={styles.categoryCard}>
           <View style={styles.categoryContent}>
@@ -112,7 +112,7 @@ const Progress = () => {
                 { color: theme.textSecondary, marginTop: 8 },
               ]}
             >
-              Data Structures
+              {t("categories.dataStructures")}
             </Text>
             <Text style={[typography.h3, { color: theme.text, marginTop: 4 }]}>
               {getProgress(dataStructures)}%
@@ -133,7 +133,7 @@ const Progress = () => {
                 { color: theme.textSecondary, marginTop: 8 },
               ]}
             >
-              Algorithms
+              {t("categories.algorithms")}
             </Text>
             <Text style={[typography.h3, { color: theme.text, marginTop: 4 }]}>
               {getProgress(algorithms)}%
@@ -150,7 +150,7 @@ const Progress = () => {
                 { color: theme.textSecondary, marginTop: 8 },
               ]}
             >
-              Advanced
+              {t("categories.advancedAlgorithms")}
             </Text>
             <Text style={[typography.h3, { color: theme.text, marginTop: 4 }]}>
               {getProgress(advanced)}%
@@ -159,7 +159,7 @@ const Progress = () => {
         </Card>
       </View>
 
-      <Text style={styles.sectionTitle}>All Topics</Text>
+      <Text style={styles.sectionTitle}>{t("progressScreen.allTopics")}</Text>
       <View style={styles.topicList}>
         {LEARNING_TOPICS.map((topic) => {
           const done = completedById[topic.id] === true;
@@ -172,7 +172,7 @@ const Progress = () => {
                 pressed && { opacity: 0.75 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`${topic.label}, ${done ? "completed" : "not completed"}. Tap to toggle.`}
+              accessibilityLabel={`${t(topic.labelKey)}, ${done ? t("progressScreen.topicCompleted") : t("progressScreen.topicNotCompleted")}. ${t("progressScreen.tapToToggle")}`}
             >
               <View style={styles.topicLeft}>
                 <Ionicons
@@ -180,7 +180,7 @@ const Progress = () => {
                   size={20}
                   color={theme.primary}
                 />
-                <Text style={styles.topicLabel}>{topic.label}</Text>
+                <Text style={styles.topicLabel}>{t(topic.labelKey)}</Text>
               </View>
               <Ionicons
                 name={done ? "checkmark-circle" : "ellipse-outline"}

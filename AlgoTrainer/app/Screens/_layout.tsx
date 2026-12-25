@@ -1,7 +1,22 @@
 import React from 'react';
-import { Stack } from 'expo-router';
+import { Stack, Redirect, usePathname } from 'expo-router';
+import { useAuth } from '@/auth/AuthContext';
+
+/** Screens reachable without an account. */
+const PUBLIC_PATHS = ['/Screens/ForgotPassword', '/Screens/Language'];
 
 const ScreensLayout = () => {
+    const { isLoggedIn, initialized } = useAuth();
+    const pathname = usePathname();
+
+    const isPublic = PUBLIC_PATHS.some(
+        (p) => pathname === p || pathname.startsWith(`${p}/`),
+    );
+
+    if (initialized && !isLoggedIn && !isPublic) {
+        return <Redirect href="/Registration/Login" />;
+    }
+
     return (
         <Stack>
             <Stack.Screen name="Email" options={{ title: "Email" }} />
@@ -12,7 +27,5 @@ const ScreensLayout = () => {
         </Stack>
     );
 }
-
-
 
 export default ScreensLayout;

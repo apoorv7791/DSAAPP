@@ -20,6 +20,7 @@ import { useLearningProgress } from "@/context/LearningProgressContext";
 import { LEARNING_TOPICS } from "@/lib/learningTopics";
 import { showToast } from "@/lib/toast";
 import { getBackendUrl } from "@/lib/appConfig";
+import { useTranslation } from "@/app/context/LanguageContext";
 
 type ProfileType = {
   id: string;
@@ -28,12 +29,12 @@ type ProfileType = {
 
 const MENU_ITEMS = [
   {
-    label: "Edit Email",
+    labelKey: "profile.editEmail",
     icon: "mail-outline" as const,
     route: "/Screens/Email",
   },
   {
-    label: "Change Password",
+    labelKey: "profile.changePassword",
     icon: "lock-closed-outline" as const,
     route: "/Screens/Password",
   },
@@ -45,6 +46,7 @@ const Profile = () => {
   const router = useRouter();
   const { logout, user } = useAuth();
   const { completedById } = useLearningProgress();
+  const { t } = useTranslation();
 
   const [profile, setProfile] = useState<ProfileType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,17 +63,17 @@ const Profile = () => {
 
   const stats = [
     {
-      label: "Topics Completed",
+      label: t("profile.topicsCompleted"),
       value: completedCount.toString(),
       icon: "checkmark-circle-outline" as const,
     },
     {
-      label: "Day Streak",
+      label: t("profile.dayStreak"),
       value: streak.toString(),
       icon: "flame-outline" as const,
     },
     {
-      label: "Total Topics",
+      label: t("profile.totalTopics"),
       value: LEARNING_TOPICS.length.toString(),
       icon: "list-outline" as const,
     },
@@ -116,26 +118,26 @@ const Profile = () => {
   }, [user?.id, BACKEND_URL]);
 
   const displayName = loading
-    ? "Loading..."
-    : (profile?.username ?? "Guest User");
+    ? t("common.loading")
+    : (profile?.username ?? t("profile.guestUser"));
 
-  const displayEmail = user?.email ?? "Not logged in";
+  const displayEmail = user?.email ?? t("profile.notLoggedIn");
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
     logout();
-    showToast("Logged out");
+    showToast(t("profile.loggedOut"));
     router.replace("/(tabs)");
   };
 
   const confirmDeleteAccount = () => {
     Alert.alert(
-      "Delete account",
-      "This permanently removes your account and synced progress on our servers. Local progress on this device will be cleared. This cannot be undone.",
+      t("profile.deleteAccountTitle"),
+      t("profile.deleteAccountBody"),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: "Delete",
+          text: t("profile.delete"),
           style: "destructive",
           onPress: () => void runDeleteAccount(),
         },
@@ -155,7 +157,7 @@ const Profile = () => {
       await clearLearningProgress();
       await supabase.auth.signOut();
       logout();
-      showToast("Account deleted");
+      showToast(t("profile.accountDeleted"));
       router.replace("/(tabs)");
     } finally {
       setDeletingAccount(false);
@@ -165,12 +167,12 @@ const Profile = () => {
   const handleUpdateUsername = async () => {
     const trimmedUsername = tempUsername.trim();
     if (!trimmedUsername) {
-      showToast("Username cannot be empty");
+      showToast(t("profile.usernameEmpty"));
       return;
     }
 
     if (!user?.id) {
-      showToast("Failed to update username");
+      showToast(t("profile.usernameFailed"));
       return;
     }
 
@@ -189,9 +191,9 @@ const Profile = () => {
         ...(currentProfile ?? {}),
       }));
       setEditingUsername(false);
-      showToast("Username updated");
+      showToast(t("profile.usernameUpdated"));
     } catch (error) {
-      showToast("Failed to update username");
+      showToast(t("profile.usernameFailed"));
     } finally {
       setUpdatingProfile(false);
     }
@@ -230,13 +232,13 @@ const Profile = () => {
       <View style={styles.menuSection}>
         {MENU_ITEMS.map((item) => (
           <Pressable
-            key={item.label}
+            key={item.labelKey}
             style={styles.menuRow}
             onPress={() => router.push(item.route as any)}
           >
             <View style={styles.menuLeft}>
               <Ionicons name={item.icon} size={20} color={theme.primary} />
-              <Text style={styles.menuLabel}>{item.label}</Text>
+              <Text style={styles.menuLabel}>{t(item.labelKey)}</Text>
             </View>
             <Ionicons
               name="chevron-forward"
@@ -261,14 +263,14 @@ const Profile = () => {
               size={20}
               color={theme.textSecondary}
             />
-            <Text style={styles.deleteAccountText}>Delete account</Text>
+            <Text style={styles.deleteAccountText}>{t("profile.deleteAccount")}</Text>
           </>
         )}
       </Pressable>
 
       <Pressable style={styles.logoutBtn} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={20} color={theme.error} />
-        <Text style={styles.logoutText}>Log Out</Text>
+        <Text style={styles.logoutText}>{t("settings.logout")}</Text>
       </Pressable>
 
       {editingUsername ? (
@@ -276,11 +278,14 @@ const Profile = () => {
           <TextInput
             value={tempUsername}
             onChangeText={setTempUsername}
-            placeholder="New username"
+            placeholder={t("profile.newUsernamePlaceholder")}
+            placeholderTextColor={theme.textSecondary}
             style={styles.input}
           />
           <Pressable onPress={handleUpdateUsername} disabled={updatingProfile}>
-            <Text>{updatingProfile ? "Saving..." : "Save"}</Text>
+            <Text style={{ color: theme.primary }}>
+              {updatingProfile ? t("profile.saving") : t("common.save")}
+            </Text>
           </Pressable>
         </View>
       ) : (
@@ -288,7 +293,9 @@ const Profile = () => {
           setTempUsername(profile?.username || "");
           setEditingUsername(true);
         }}>
-          <Text>{profile?.username || "No username"}</Text>
+          <Text style={{ color: theme.primary, textAlign: "center" }}>
+            {profile?.username || t("profile.noUsername")}
+          </Text>
         </Pressable>
       )}
     </ScrollView>

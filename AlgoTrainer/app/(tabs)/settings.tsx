@@ -17,7 +17,7 @@ import Card from "@/components/Card/Card";
 import { useAuth } from "@/auth/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { useTranslation } from "@/app/context/LanguageContext";
-import { areNotificationsEnabled, requestNotificationPermissions, enableNotifications as enableNotificationsFn, disableNotifications } from "@/lib/notifications";
+import { areNotificationsEnabled, enableNotifications as enableNotificationsFn, disableNotifications } from "@/lib/notifications";
 import { getDifficulty, setDifficulty, getGoal, setGoal } from "@/lib/backendApi";
 import { showToast } from "@/lib/toast";
 
@@ -93,21 +93,14 @@ const Settings = () => {
   }, [logout]);
 
   const handleToggleNotification = useCallback(async (value: boolean) => {
-    if (value) {
-      const hasPermission = await requestNotificationPermissions();
-      if (hasPermission) {
-        const success = await enableNotificationsFn();
-        if (success) {
-          setNotificationsEnabled(true);
-        }
-      }
-    } else {
-      const success = await disableNotifications();
-      if (success) {
-        setNotificationsEnabled(false);
-      }
+    const success = value
+      ? await enableNotificationsFn()
+      : await disableNotifications();
+    setNotificationsEnabled(success ? value : !value);
+    if (!success && value) {
+      showToast(t("settings.notificationsDenied"));
     }
-  }, []);
+  }, [t]);
 
   const handleNavigation = useCallback(
     (topic: Topic) => {
@@ -125,9 +118,9 @@ const Settings = () => {
     try {
       await setDifficulty(level as any);
       setDifficulty(level);
-      showToast(`Difficulty set to ${level}`);
+      showToast(`${t("settings.difficultySet")} ${level}`);
     } catch (error) {
-      showToast("Failed to update difficulty");
+      showToast(t("settings.difficultyFailed"));
     }
   };
 
@@ -135,9 +128,9 @@ const Settings = () => {
     try {
       await setGoal(minutes);
       setDailyGoal(minutes);
-      showToast(`Daily goal set to ${minutes} minutes`);
+      showToast(`${t("settings.goalSet")} ${minutes} ${t("settings.minutesPerDay")}`);
     } catch (error) {
-      showToast("Failed to update goal");
+      showToast(t("settings.goalFailed"));
     }
   };
 
@@ -168,7 +161,7 @@ const Settings = () => {
 
           },
           {
-            name: "Follow System Theme",
+            name: t("settings.followSystemTheme"),
             icon: "phone-portrait-outline",
             right: (
               <Switch
@@ -180,9 +173,9 @@ const Settings = () => {
             ),
           },
           {
-            name: "Daily Reminder",
+            name: t("settings.dailyReminder"),
             icon: "notifications-outline",
-            subtitle: "In-app reminder when you open the app",
+            subtitle: t("settings.dailyReminderSubtitle"),
             right: (
               <Switch
                 value={notificationsEnabled}

@@ -11,10 +11,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { ThemeContext } from '@/theme/ThemeContext';
 import { supabase } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
+import { useTranslation } from '@/app/context/LanguageContext';
 
 const Password = () => {
     const { theme } = useContext(ThemeContext);
     const styles = getStyles(theme);
+    const { t } = useTranslation();
 
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -24,15 +26,15 @@ const Password = () => {
 
     const handleUpdate = async () => {
         if (!newPassword || !confirmPassword) {
-            showToast('Please fill in all fields');
+            showToast(t('password.fillAll'));
             return;
         }
         if (newPassword.length < 6) {
-            showToast('Password must be at least 6 characters');
+            showToast(t('password.minChars'));
             return;
         }
         if (newPassword !== confirmPassword) {
-            showToast('Passwords do not match');
+            showToast(t('password.mismatch'));
             return;
         }
 
@@ -43,12 +45,12 @@ const Password = () => {
             if (error) {
                 showToast(error.message);
             } else {
-                showToast('Password updated successfully 🔒');
+                showToast(t('password.updated'));
                 setNewPassword('');
                 setConfirmPassword('');
             }
         } catch (err: any) {
-            showToast(err?.message || 'Something went wrong');
+            showToast(err?.message || t('auth.somethingWrong'));
         } finally {
             setLoading(false);
         }
@@ -56,17 +58,15 @@ const Password = () => {
 
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-            <Text style={styles.heading}>Change Password</Text>
-            <Text style={styles.subheading}>
-                Choose a strong password with at least 6 characters.
-            </Text>
+            <Text style={styles.heading}>{t('password.title')}</Text>
+            <Text style={styles.subheading}>{t('password.subtitle')}</Text>
 
             {/* New Password */}
-            <Text style={styles.label}>New Password</Text>
+            <Text style={styles.label}>{t('password.newPassword')}</Text>
             <View style={styles.inputWrapper}>
                 <TextInput
                     style={styles.input}
-                    placeholder="Enter new password"
+                    placeholder={t('password.newPlaceholder')}
                     placeholderTextColor={theme.textTertiary}
                     value={newPassword}
                     onChangeText={setNewPassword}
@@ -82,11 +82,11 @@ const Password = () => {
             </View>
 
             {/* Confirm Password */}
-            <Text style={styles.label}>Confirm Password</Text>
+            <Text style={styles.label}>{t('password.confirmPassword')}</Text>
             <View style={styles.inputWrapper}>
                 <TextInput
                     style={styles.input}
-                    placeholder="Confirm new password"
+                    placeholder={t('password.confirmPlaceholder')}
                     placeholderTextColor={theme.textTertiary}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
@@ -107,7 +107,7 @@ const Password = () => {
                     styles.strengthHint,
                     { color: newPassword.length >= 8 ? theme.success : theme.warning }
                 ]}>
-                    {newPassword.length >= 8 ? '✓ Strong password' : '⚠ Use 8+ characters for a stronger password'}
+                    {newPassword.length >= 8 ? `✓ ${t('password.strengthStrong')}` : `⚠ ${t('password.strengthWeak')}`}
                 </Text>
             )}
 
@@ -117,7 +117,7 @@ const Password = () => {
                 disabled={loading}
             >
                 <Text style={styles.saveBtnText}>
-                    {loading ? 'Updating...' : 'Update Password'}
+                    {loading ? t('password.updating') : t('password.updateBtn')}
                 </Text>
             </Pressable>
         </ScrollView>
